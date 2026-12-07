@@ -329,6 +329,17 @@ Tiap fase: kerjakan → `npm run build` → screenshot Playwright → **cek di i
 | `filter: drop-shadow/blur` pada elemen yang berubah tiap frame (cincin progres, bayangan amplop) | Dicat ulang tiap frame | Glow = stroke lebar transparan; bayangan = radial-gradient |
 | `createRadialGradient` per partikel per frame (debu emas) | Alokasi berat | Satu sprite canvas + `drawImage` + `globalAlpha`; canvas dekoratif cukup DPR 1 |
 | `will-change` pada muka tutup amplop (`backface-visibility`) | WebKit menampilkan sisi dalam | Jangan beri layer terpisah pada elemen `preserve-3d`/backface |
+| Menganimasikan `height` (kertas gulungan ayat) | Layout ulang + gambar ulang kertas ber-grain tiap frame | Kertas tetap setinggi isi; jendela `overflow:hidden` digeser turun + isi digeser balik (transform saja) |
+| Satu `<svg>` benang setinggi halaman yang `dashoffset`-nya diubah tiap frame | Seluruh lapisan raksasa digambar ulang tiap frame | Pecah jadi potongan `<svg>` kecil (≤420px); hanya potongan di ujung yang diperbarui (`ThreadLayer`, 2026-12) |
+| `getPointAtLength` + `gsap.set` tiap frame (titik ujung benang) | ±0,5 dtk kerja skrip per lintasan scroll; `gsap.set` membuat tween baru tiap panggilan | Tabel titik dihitung saat senggang + `gsap.quickSetter` |
+| Membiarkan GSAP menyiapkan tween saat pertama diputar | **Scroll pertama ke bawah patah-patah, berikutnya lancar** (Redmi Note 10 Pro): getComputedStyle tiap elemen di tengah scroll | `lib/prewarm.js`: semua animasi ScrollTrigger diputar ke ujung & balik saat senggang (di balik amplop), ulang setelah refresh |
+
+**Mode Penuh/Ringan (`src/lib/perf.js`, 2026-12):** ringan bila prefers-reduced-motion, RAM ≤ 3 GB / ≤ 4 core
+(hanya Chrome Android yang memberi info ini), atau bila watchdog melihat ≥ 40% frame < 30 fps saat
+menggulir (dicatat di localStorage untuk kunjungan berikutnya). Uji paksa: `?perf=lite|full|auto`.
+Ringan: baris ayat & teks mempelai tanpa blur, benang tanpa cahaya/bayangan/kilau, ranting tanpa
+parallax, debu emas ⅓, foto mempelai + **renda oval tetap tampil** (keputusan user) tetapi munculnya
+cukup fade + scale sekali (tanpa clip-path/parallax/±100 tween mutiara). Lab: `#/gulungan`, `#/mempelai`.
 
 Ukur dengan `lab/tests/perf.mjs` (`chromium` = CPU 4x lebih lambat ≈ Android menengah; `webkit` di
 Windows memakai render software sehingga angka absolutnya tidak mewakili iPhone, hanya perbandingan).
