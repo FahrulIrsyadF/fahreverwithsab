@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { gsap, useGSAP, SplitText, ScrollTrigger, drawable, DRAW_HIDDEN, DRAW_SHOWN } from '../../lib/gsap';
 import { useFontsReady } from '../../lib/useFontsReady';
+import { isLite } from '../../lib/perf';
 import Sprig from '../ornaments/Sprig';
 import { RoseCorner, RoseVine } from '../ornaments/Roses';
 import GoldDust from '../ornaments/GoldDust';
@@ -8,11 +9,11 @@ import SectionSeam from '../ornaments/SectionSeam';
 import { VERSE } from '../../data/wedding';
 import './verse.css';
 
-function Roll({ className = '' }) {
+function Roll({ className = '', stripes = false }) {
   return (
     <div className={`roll ${className}`}>
       <span className="roll-rod" />
-      <span className="roll-paper" />
+      <span className="roll-paper">{stripes && <span className="roll-stripes" />}</span>
     </div>
   );
 }
@@ -21,6 +22,14 @@ function Roll({ className = '' }) {
  * Gulungan ayat QS. Ar-Rum 21 (lab demo 03): section di-pin, pita jatuh, kertas memanjang
  * mengikuti scroll, baris ayat muncul dari blur. Section ini opak dan berada SEBELUM benang merah,
  * jadi pin tidak bertabrakan dengan benang (opsi a di §7 #4).
+ *
+ * Performa (2026-12, diuji di lab #/gulungan): SEMUA gerakan kini transform saja.
+ *  - Dulu kertas dibuka dengan menganimasikan `height` → layout ulang + gambar ulang kertas ber-grain
+ *    tiap frame. Kini kertas selalu setinggi isinya; "jendela" (.scroll-sheet, overflow hidden)
+ *    digeser turun dan isinya (.scroll-face) digeser balik sejauh yang sama → isi diam, tepi bawah
+ *    jendela turun. Gulungan bawah ikut turun dengan translateY.
+ *  - Garis gulungan bawah dulu `backgroundPositionY` (paint) → kini lapisan garis yang digeser.
+ *  - Mode ringan (lib/perf): baris ayat muncul tanpa blur (filter blur = paint mahal).
  */
 export default function VerseScroll() {
   const root = useRef(null);
@@ -45,7 +54,10 @@ export default function VerseScroll() {
 
   useGSAP(() => {
     if (!fontsReady || !layoutKey) return;
+    const lite = isLite();
     const content = root.current.querySelector('.scroll-content');
+    const paper = root.current.querySelector('.scroll-paper');
+    const H = () => paper.offsetHeight;
     const split = SplitText.create(root.current.querySelector('.scroll-translation'), { type: 'lines', linesClass: 'scroll-line' });
     const lines = [...content.querySelectorAll('.reveal-block, .scroll-line')];
 
@@ -71,17 +83,22 @@ export default function VerseScroll() {
     tl.fromTo('.ribbon', { y: 0, rotation: 0 }, { y: 220, rotation: 24, duration: 0.16, ease: 'power2.in' })
       .fromTo('.ribbon', { opacity: 1 }, { opacity: 0, duration: 0.04 }, '>-0.04')
       .fromTo('.scroll-wrap', { rotation: -4 }, { rotation: 0, duration: 0.14, ease: 'power1.out' }, 0)
-      // 2) kertas memanjang, gulungan bawah ikut turun & berputar
+      // 2) kertas terbuka (jendela turun, isi diam), gulungan bawah ikut turun & berputar
       .addLabel('unroll', 0.12)
-      // fromTo (bukan to): titik awal selalu 0, tidak mewarisi tinggi inline dari pengukuran sebelumnya
-      .fromTo('.scroll-paper', { height: 0 }, { height: () => content.offsetHeight, duration: 1 }, 'unroll')
-      .fromTo('.roll-bottom .roll-paper', { backgroundPositionY: '0px' }, { backgroundPositionY: '900px', duration: 1 }, 'unroll')
-      .fromTo('.roll-bottom', { scaleY: 1.35 }, { scaleY: 0.9, duration: 1 }, 'unroll');
+      .fromTo('.scroll-sheet', { y: () => -H() }, { y: 0, duration: 1 }, 'unroll')
+      .fromTo('.scroll-face', { y: () => H() }, { y: 0, duration: 1 }, 'unroll')
+      .fromTo('.roll-bottom', { y: () => -H(), scaleY: 1.35 }, { y: 0, scaleY: 0.9, duration: 1 }, 'unroll')
+      // garis kertas di gulungan bawah berputar (pola berulang tiap 8px → cukup geser 0..8px)
+      .fromTo('.roll-stripes', { y: 0 }, {
+        y: 900, duration: 1, modifiers: { y: gsap.utils.unitize(gsap.utils.wrap(0, 8)) },
+      }, 'unroll');
 
     // 3) tiap baris muncul sesaat setelah kertas melewatinya
+    const from = lite ? { opacity: 0, y: 10 } : { opacity: 0, y: 10, filter: 'blur(6px)' };
+    const to = lite ? { opacity: 1, y: 0 } : { opacity: 1, y: 0, filter: 'blur(0px)' };
     lines.forEach((el) => {
       const at = 0.12 + el.offsetTop / content.offsetHeight + 0.04;
-      tl.fromTo(el, { opacity: 0, y: 10, filter: 'blur(6px)' }, { opacity: 1, y: 0, filter: 'blur(0px)', duration: 0.12, ease: 'power1.out' }, at);
+      tl.fromTo(el, from, { ...to, duration: 0.12, ease: 'power1.out' }, at);
     });
 
     // 4) ornamen digambar, lalu jeda kecil sebelum lepas pin
@@ -106,7 +123,10 @@ export default function VerseScroll() {
       <div className="scroll-pin">
         <div className="scroll-wrap">
           <Roll className="roll-top" />
-          <div className="scroll-paper paper">
+          {/* bingkai diam → jendela yang turun → isi yang digeser balik (lihat catatan di atas) */}
+          <div className="scroll-paper">
+            <div className="scroll-sheet">
+            <div className="scroll-face paper">
             <div className="scroll-content">
               <RoseCorner className="scroll-corner scroll-corner-tl" seed={5} />
               <RoseCorner className="scroll-corner scroll-corner-br" seed={8} />
@@ -118,8 +138,11 @@ export default function VerseScroll() {
               <p className="scroll-ref reveal-block">{VERSE.ref}</p>
               <div className="scroll-orn scroll-orn-b reveal-block"><Sprig length={70} bend={0} leafSize={12} seed={8} /></div>
             </div>
+            </div>
+            <span className="scroll-edge" />
+            </div>
           </div>
-          <Roll className="roll-bottom" />
+          <Roll className="roll-bottom" stripes />
           <div className="ribbon" aria-hidden="true">
             <span className="ribbon-band" />
             <span className="ribbon-knot" />

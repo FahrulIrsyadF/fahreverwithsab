@@ -16,6 +16,8 @@ import WeddingGift from './components/WeddingGift';
 import RSVPSection from './components/RSVPSection';
 import Footer from './components/Footer';
 import ThreadLayer from './components/thread/ThreadLayer';
+import { isLite } from './lib/perf';
+import { initPrewarm } from './lib/prewarm';
 
 // Section di bawah Hero, dipasang BERTAHAP (lihat `mounted` di App).
 const SECTION_COUNT = 8;
@@ -149,6 +151,7 @@ export default function App() {
         ...DRAW_SHOWN, stagger: { amount: 0.4 }, ease: 'none',
         scrollTrigger: { trigger: s, start: 'top 95%', end: 'top 40%', scrub: 1 },
       });
+      if (isLite()) return; // mode ringan: tanpa parallax
       gsap.fromTo(s, { yPercent: 18 }, {
         yPercent: -18, ease: 'none',
         scrollTrigger: { trigger: s, start: 'top bottom', end: 'bottom top', scrub: true },
@@ -163,6 +166,10 @@ export default function App() {
       once: true,
       onEnter: (batch) => gsap.to(batch, { opacity: 1, x: 0, y: 0, stagger: 0.12, duration: 0.9, ease: 'power3.out', overwrite: true }),
     });
+
+    // Siapkan semua animasi scroll saat browser senggang (amplop masih tertutup), bukan saat tamu
+    // pertama kali menggulir; diulang otomatis setelah tiap ScrollTrigger.refresh (lib/prewarm).
+    initPrewarm();
   }, { scope: mainRef, dependencies: [validatedGuest, allMounted] });
 
   // Jika nama tidak ada di whitelist / query param kosong: kunci akses total

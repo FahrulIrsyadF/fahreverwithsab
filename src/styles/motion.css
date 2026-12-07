@@ -93,18 +93,21 @@
    (benang menyusur tepi layar, tidak menyilang kartu/foto) */
 .thread-stitch { position: relative; height: 56px; pointer-events: none; }
 .thread-stitch span { position: absolute; width: 0; height: 0; }
-.thread {
-  position: absolute; left: 0; top: 0; width: 100%;
-  z-index: 1; pointer-events: none; overflow: visible;
-}
-.thread path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
-.thread-line { stroke: var(--thread); stroke-width: 2.6; }
+/* tiap potongan benang = <svg> kecil sendiri (ThreadLayer); posisi & ukuran diatur inline */
+.thread-host { position: absolute; left: 0; top: 0; width: 0; height: 0; z-index: 1; pointer-events: none; }
+.thread { position: absolute; pointer-events: none; overflow: visible; }
+.thread-meter { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; }
+/* lapisan tembus pandang memakai ujung datar: sambungan antar-potongan tidak menebal */
+.thread path { fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+.thread .thread-line { stroke: var(--thread); stroke-width: 2.6; stroke-linecap: round; }
 .thread-shadow { stroke: rgb(0 0 0 / .28); stroke-width: 2.6; transform: translate(.8px, 1.6px); }
 /* alur pilinan (dasharray diatur ThreadLayer) + kilau serat */
-.thread-twist { stroke: rgb(70 0 12); stroke-width: 2.6; stroke-linecap: butt; opacity: .45; }
+.thread-twist { stroke: rgb(70 0 12); stroke-width: 2.6; opacity: .45; }
 .thread-sheen { stroke: var(--thread-twist); stroke-width: .8; opacity: .55; transform: translate(-.6px, -.5px); }
 /* cahaya tanpa filter blur (blur di SVG setinggi halaman berat di HP) */
 .thread-glow { stroke: var(--thread-glow); stroke-width: 6; opacity: calc(var(--thread-glow-op) * .6); }
+/* HP terdeteksi lambat di tengah halaman (lib/perf watchdog) → efek tambahan langsung disembunyikan */
+.perf-lite .thread-glow, .perf-lite .thread-shadow, .perf-lite .thread-sheen { display: none; }
 .thread-tip {
   position: absolute; left: 0; top: 0; z-index: 3;
   width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%;

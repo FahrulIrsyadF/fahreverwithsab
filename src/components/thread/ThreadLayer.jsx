@@ -1,5 +1,7 @@
+import { useRef } from 'react';
 import { gsap, useGSAP, ScrollTrigger } from '../../lib/gsap';
 import { useFontsReady } from '../../lib/useFontsReady';
+import { isLite } from '../../lib/perf';
 
 /* Catmull-Rom → kurva Bezier halus melewati semua titik */
 function smoothSegments(pts) {
@@ -17,6 +19,20 @@ function smoothSegments(pts) {
 export const THREAD_END = 'thread:end';
 export const THREAD_BACK = 'thread:back';
 
+const NS = 'http://www.w3.org/2000/svg';
+// lapisan benang (bawah → atas); mode ringan hanya benang + alur pilinan
+const LAYERS_FULL = ['thread-glow', 'thread-shadow', 'thread-line', 'thread-twist', 'thread-sheen'];
+const LAYERS_LITE = ['thread-line', 'thread-twist'];
+const TW = [0.9, 2.3]; // alur pilinan: garis gelap tipis 0.9 tiap 3.2px (seperti tali dipilin)
+const PAD = 8;         // ruang untuk tebal cahaya (6px) & bayangan di tepi kotak potongan
+const MAX_H = 420;     // tinggi maksimum satu potongan (px) → area yang digambar ulang tetap kecil
+const STEP = 3;        // jarak sampel titik ujung benang (px)
+
+const idle = window.requestIdleCallback
+  ? (fn) => requestIdleCallback(fn, { timeout: 1000 })
+  : (fn) => setTimeout(() => fn({ timeRemaining: () => 8 }), 40);
+const cancelIdle = (id) => (window.cancelIdleCallback ? cancelIdleCallback(id) : clearTimeout(id));
+
 /**
  * Benang merah takdir global (generalisasi dari lab `Couple.jsx`).
  *
@@ -30,24 +46,37 @@ export const THREAD_BACK = 'thread:back';
  *  - benang dibuka dengan stroke-dashoffset (tanpa mask, tanpa filter blur);
  *  - hitung ulang hanya via ResizeObserver halaman + fonts.loadingdone + ScrollTrigger refresh,
  *    TANPA window 'resize' dan TANPA refresh di onLoad gambar.
+ *  - (2026-12, lab lib/thread.js) jalur DIPECAH menjadi potongan <svg> kecil (≤ MAX_H px). Dulu satu
+ *    <svg> setinggi halaman: tiap frame seluruh lapisan raksasa itu digambar ulang, ditambah
+ *    dasharray pilinan berisi ribuan angka. Kini potongan yang sudah lewat digambar penuh & tidak
+ *    disentuh lagi, potongan di depan disembunyikan, hanya potongan di ujung yang diperbarui.
+ *  - posisi titik ujung dibaca dari tabel titik (dihitung saat browser senggang), bukan
+ *    getPointAtLength + gsap.set (tween baru) tiap frame.
+ *  - mode ringan (lib/perf): tanpa cahaya/bayangan/kilau.
  *
  * `pageRef` = elemen halaman (position: relative) yang memuat semua section; komponen ini
  * dirender di dalamnya. Mulai bekerja hanya saat `active` (undangan sudah dibuka).
  */
 export default function ThreadLayer({ pageRef, active }) {
   const fontsReady = useFontsReady();
+  const hostRef = useRef(null);
+  const tipRef = useRef(null);
 
   useGSAP(() => {
     if (!active || !fontsReady) return;
     const page = pageRef.current;
-    const svg = page.querySelector(':scope > .thread');
-    const paths = svg.querySelectorAll('path');
-    const line = svg.querySelector('.thread-line');
-    const drawn = svg.querySelectorAll('.thread-line, .thread-glow, .thread-shadow, .thread-sheen'); // dibuka via dashoffset
-    const twist = svg.querySelector('.thread-twist');                 // serat pilinan
-    const tip = page.querySelector(':scope > .thread-tip');
-    const TW = [0.9, 2.3]; // alur pilinan: garis gelap tipis 0.9 tiap 3.2px (seperti tali dipilin)
-    let total = 0, keys = [], lastTwist = -1, arrived = false;
+    const host = hostRef.current;
+    const tip = tipRef.current;
+    const layers = isLite() ? LAYERS_LITE : LAYERS_FULL;
+
+    // path ukur (tak terlihat, tapi tetap dirender agar getTotalLength/getBBox jalan)
+    const meter = document.createElementNS(NS, 'svg');
+    meter.setAttribute('class', 'thread-meter');
+    const mp = document.createElementNS(NS, 'path');
+    meter.appendChild(mp);
+    host.appendChild(meter);
+
+    let chunks = [], total = 0, keys = [], arrived = false, lutId = 0;
     const prog = { l: 0 };
 
     const at = (el, ax, ay) => {
@@ -59,6 +88,29 @@ export default function ThreadLayer({ pageRef, active }) {
       let y = 0, n = page;
       while (n) { y += n.offsetTop; n = n.offsetParent; }
       return y;
+    };
+
+    // tabel titik tiap potongan, dihitung bertahap saat browser senggang
+    const buildLut = (c) => {
+      mp.setAttribute('d', c.d);
+      const n = Math.max(1, Math.ceil(c.len / STEP));
+      const pts = new Float32Array((n + 1) * 2);
+      for (let i = 0; i <= n; i++) {
+        const pt = mp.getPointAtLength(Math.min(c.len, i * STEP));
+        pts[i * 2] = pt.x; pts[i * 2 + 1] = pt.y;
+      }
+      c.pts = pts;
+    };
+    const lutStep = (deadline) => {
+      lutId = 0;
+      const next = chunks.find((c) => !c.pts);
+      if (!next) return;
+      while (deadline.timeRemaining() > 3) {
+        const c = chunks.find((k) => !k.pts);
+        if (!c) return;
+        buildLut(c);
+      }
+      lutId = idle(lutStep);
     };
 
     const build = () => {
@@ -77,22 +129,56 @@ export default function ThreadLayer({ pageRef, active }) {
           knot.forEach((k, i) => { pts.push(k); inKnot.push(i > 0 && i < knot.length - 1); });
         }
       });
+      chunks.forEach((c) => c.svg.remove());
+      chunks = []; total = 0; keys = [];
       if (pts.length < 2) return;
-      svg.setAttribute('viewBox', `0 0 ${page.offsetWidth} ${page.offsetHeight}`);
-      svg.style.height = `${page.offsetHeight}px`;
 
-      // panjang benang di tiap titik jangkar (potong dari segmen path penuh agar panjangnya persis sama)
+      // tiap kurva antar-jangkar = satu ruas; ruas digabung jadi potongan selama kotaknya ≤ MAX_H
       const segs = smoothSegments(pts);
       const lens = [0];
+      const groups = [];
+      let cur = null;
       for (let i = 1; i < pts.length; i++) {
-        line.setAttribute('d', segs.slice(0, i + 1).join(' '));
-        lens.push(line.getTotalLength());
+        const d = `M${pts[i - 1][0]} ${pts[i - 1][1]} ${segs[i]}`;
+        mp.setAttribute('d', d);
+        const len = mp.getTotalLength();
+        lens.push(lens[i - 1] + len);
+        const box = mp.getBBox();
+        if (cur && Math.max(cur.y2, box.y + box.height) - Math.min(cur.y1, box.y) <= MAX_H) {
+          cur.d += ` ${segs[i]}`; cur.len += len;
+          cur.x1 = Math.min(cur.x1, box.x); cur.x2 = Math.max(cur.x2, box.x + box.width);
+          cur.y1 = Math.min(cur.y1, box.y); cur.y2 = Math.max(cur.y2, box.y + box.height);
+        } else {
+          cur = { d, len, start: lens[i - 1], x1: box.x, x2: box.x + box.width, y1: box.y, y2: box.y + box.height };
+          groups.push(cur);
+        }
       }
-      const d = segs.join(' ');
-      paths.forEach((p) => p.setAttribute('d', d));
-      total = line.getTotalLength();
+      total = lens[lens.length - 1];
 
-      // Kunci (y layar → panjang benang), selalu naik. Titik di dalam simpul
+      const frag = document.createDocumentFragment();
+      chunks = groups.map((g) => {
+        const x = g.x1 - PAD, y = g.y1 - PAD, w = g.x2 - g.x1 + PAD * 2, h = g.y2 - g.y1 + PAD * 2;
+        const svg = document.createElementNS(NS, 'svg');
+        svg.setAttribute('class', 'thread');
+        svg.setAttribute('viewBox', `${x} ${y} ${w} ${h}`);
+        Object.assign(svg.style, { left: `${x}px`, top: `${y}px`, width: `${w}px`, height: `${h}px`, visibility: 'hidden' });
+        const paths = {};
+        layers.forEach((cls) => {
+          const p = document.createElementNS(NS, 'path');
+          p.setAttribute('class', cls);
+          p.setAttribute('d', g.d);
+          if (cls !== 'thread-twist') p.style.strokeDasharray = `${g.len} ${g.len + 10}`;
+          svg.appendChild(p);
+          paths[cls] = p;
+        });
+        frag.appendChild(svg);
+        return { svg, paths, d: g.d, start: g.start, len: g.len, state: 'empty', lastTwist: -1, pts: null };
+      });
+      host.appendChild(frag);
+      if (lutId) cancelIdle(lutId);
+      lutId = idle(lutStep);
+
+      // Kunci (y halaman → panjang benang), selalu naik. Titik di dalam simpul
       // y-nya dibagi rata menurut panjang, jadi loop tergambar bertahap.
       keys = pts.map(([, y], i) => ({ y, l: lens[i], knot: inKnot[i] }));
       for (let i = 0; i < keys.length; i++) {
@@ -105,9 +191,6 @@ export default function ThreadLayer({ pageRef, active }) {
         i = b;
       }
       for (let i = 1; i < keys.length; i++) keys[i].y = Math.max(keys[i].y, keys[i - 1].y + 0.5);
-
-      drawn.forEach((p) => { p.style.strokeDasharray = `${total} ${total + 10}`; });
-      lastTwist = -1;
     };
 
     const lengthAtY = (y) => {
@@ -121,24 +204,52 @@ export default function ThreadLayer({ pageRef, active }) {
       return total;
     };
 
-    // pola serat dipotong tepat di ujung benang (diperbarui tiap ~3px saja)
-    const setTwist = (l) => {
-      if (Math.abs(l - lastTwist) < 3) return;
-      lastTwist = l;
+    // panjang l (lokal potongan) → dash semua lapisan; pilinan dipotong tepat di ujung (tiap ~3px)
+    const draw = (c, l) => {
+      const off = c.len - l;
+      for (const cls in c.paths) if (cls !== 'thread-twist') c.paths[cls].style.strokeDashoffset = off;
+      if (Math.abs(l - c.lastTwist) < 3) return;
+      c.lastTwist = l;
       const period = TW[0] + TW[1];
       const n = Math.floor(l / period);
       const rest = Math.min(TW[0], l - n * period);
-      twist.style.strokeDasharray = `${`${TW[0]} ${TW[1]} `.repeat(n)}${rest.toFixed(2)} ${total + 10}`;
+      c.paths['thread-twist'].style.strokeDasharray = `${`${TW[0]} ${TW[1]} `.repeat(n)}${rest.toFixed(2)} ${c.len + 10}`;
     };
 
+    const setState = (c, state) => {
+      if (c.state === state) return;
+      c.state = state;
+      c.svg.style.visibility = state === 'empty' ? 'hidden' : 'visible';
+      if (state === 'full') {
+        for (const cls in c.paths) c.paths[cls].style.strokeDashoffset = 0;
+        c.paths['thread-twist'].style.strokeDasharray = `${TW[0]} ${TW[1]}`;
+      }
+      c.lastTwist = -1;
+    };
+
+    const setX = gsap.quickSetter(tip, 'x', 'px');
+    const setY = gsap.quickSetter(tip, 'y', 'px');
     const render = () => {
       if (!total) return;
-      drawn.forEach((p) => { p.style.strokeDashoffset = total - prog.l; });
-      setTwist(prog.l);
-      const pt = line.getPointAtLength(Math.max(0.1, prog.l));
-      gsap.set(tip, { x: pt.x, y: pt.y, opacity: prog.l > 4 && prog.l < total - 4 ? 1 : 0 });
+      const L = prog.l;
+      let active = null;
+      for (const c of chunks) {
+        if (L >= c.start + c.len) setState(c, 'full');
+        else if (L <= c.start) setState(c, 'empty');
+        else { setState(c, 'drawing'); draw(c, L - c.start); active = c; }
+      }
+      if (active) {
+        const local = L - active.start;
+        if (!active.pts) buildLut(active); // belum sempat dihitung saat senggang
+        const P = active.pts;
+        const u = local / STEP, i = Math.min(Math.floor(u), P.length / 2 - 2), k = u - i;
+        setX(P[i * 2] + (P[i * 2 + 2] - P[i * 2]) * k);
+        setY(P[i * 2 + 1] + (P[i * 2 + 3] - P[i * 2 + 1]) * k);
+      }
+      const show = active && L > 4 ? '1' : '0';
+      if (tip.style.opacity !== show) tip.style.opacity = show;
       // sinyal ke love story: benang tiba di badge "01" / mundur lagi
-      const isEnd = prog.l >= total - 2;
+      const isEnd = L >= total - 2;
       if (isEnd !== arrived) {
         arrived = isEnd;
         window.dispatchEvent(new CustomEvent(isEnd ? THREAD_END : THREAD_BACK));
@@ -164,23 +275,18 @@ export default function ThreadLayer({ pageRef, active }) {
     return () => {
       ro.disconnect();
       cancelAnimationFrame(raf);
+      if (lutId) cancelIdle(lutId);
       document.fonts?.removeEventListener('loadingdone', schedule);
+      chunks.forEach((c) => c.svg.remove());
+      meter.remove();
     };
   }, { dependencies: [active, fontsReady] });
 
   return (
     <>
-      {/* benang merah takdir: Mempelai → Acara → Love Story */}
-      <svg className="thread" aria-hidden="true" preserveAspectRatio="none">
-        <path className="thread-glow" />
-        {/* bayangan tipis di bawah benang → terasa seperti benang di atas kertas */}
-        <path className="thread-shadow" />
-        <path className="thread-line" />
-        {/* alur pilinan gelap rapat + kilau tipis di satu sisi → terlihat seperti benang/tali dipilin */}
-        <path className="thread-twist" />
-        <path className="thread-sheen" />
-      </svg>
-      <span className="thread-tip" aria-hidden="true" />
+      {/* benang merah takdir: Mempelai → Acara → Love Story (potongan <svg> ditambahkan di sini) */}
+      <div className="thread-host" ref={hostRef} aria-hidden="true" />
+      <span className="thread-tip" ref={tipRef} aria-hidden="true" />
     </>
   );
 }

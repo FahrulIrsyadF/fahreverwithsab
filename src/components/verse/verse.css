@@ -7,7 +7,7 @@
   display: flex; align-items: flex-start; justify-content: center;
   padding: calc(3.5rem + 28px) 16px 0; /* ruang untuk NavbarTop yang fixed */
 }
-.scroll-wrap { position: relative; z-index: 2; width: min(84vw, 360px); }
+.scroll-wrap { position: relative; z-index: 2; width: min(84vw, 360px); pointer-events: none; }
 
 /* ---------- gulungan ---------- */
 .roll { position: relative; height: 30px; z-index: 2; }
@@ -29,15 +29,30 @@
     linear-gradient(180deg, var(--paper-deep) 0%, var(--paper) 28%, var(--paper-hi) 46%, var(--paper-lo) 72%, var(--paper-deep) 100%);
   box-shadow: 0 6px 12px -2px rgba(0, 0, 0, .45);
 }
-.roll-bottom { transform-origin: 50% 0; }
-
-.scroll-paper {
-  position: relative; z-index: 1;
-  height: 0; overflow: hidden;
-  margin: -12px 4px;
-  background-image: var(--grain), linear-gradient(90deg, var(--paper-lo) 0%, var(--paper-hi) 8%, var(--paper-hi) 50%, var(--paper-hi) 92%, var(--paper-lo) 100%);
-  box-shadow: inset 0 14px 14px -12px rgb(var(--shade-rgb) / .45), inset 0 -14px 14px -12px rgb(var(--shade-rgb) / .45);
+.roll-bottom { transform-origin: 50% 0; will-change: transform; }
+/* garis gulungan bawah: lapisan terpisah yang digeser (bukan background-position → tanpa paint) */
+.roll-bottom .roll-paper {
+  overflow: hidden;
+  background: linear-gradient(180deg, var(--paper-deep) 0%, var(--paper) 28%, var(--paper-hi) 46%, var(--paper-lo) 72%, var(--paper-deep) 100%);
 }
+.roll-stripes {
+  position: absolute; left: 0; right: 0; top: -8px; bottom: -8px; will-change: transform;
+  background: repeating-linear-gradient(180deg, rgb(var(--shade-rgb) / .0) 0 7px, rgb(var(--shade-rgb) / .14) 7px 8px);
+}
+
+/* bingkai diam setinggi isi; yang bergerak hanya .scroll-sheet & .scroll-face (transform) */
+.scroll-paper { position: relative; z-index: 1; overflow: hidden; margin: -12px 4px; }
+.scroll-sheet { position: relative; overflow: hidden; will-change: transform; }
+.scroll-face {
+  will-change: transform;
+  background-image: var(--grain), linear-gradient(90deg, var(--paper-lo) 0%, var(--paper-hi) 8%, var(--paper-hi) 50%, var(--paper-hi) 92%, var(--paper-lo) 100%);
+}
+/* bayangan dalam: atas diam di bawah gulungan atas, bawah ikut tepi jendela yang turun */
+.scroll-paper::before, .scroll-edge {
+  content: ''; position: absolute; left: 0; right: 0; height: 14px; z-index: 1; pointer-events: none;
+}
+.scroll-paper::before { top: 0; background: linear-gradient(180deg, rgb(var(--shade-rgb) / .3), transparent); }
+.scroll-edge { bottom: 0; background: linear-gradient(0deg, rgb(var(--shade-rgb) / .3), transparent); }
 .scroll-content {
   position: relative;
   padding: 30px 22px 30px;

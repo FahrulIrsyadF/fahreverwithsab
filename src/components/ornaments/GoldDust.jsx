@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'react';
 import { paletteRgb } from '../../lib/palette';
+import { isLite } from '../../lib/perf';
 
 /** Debu emas melayang ke atas sambil berkelip (canvas, hemat DOM).
  *  Satu sprite bercahaya digambar sekali, lalu ditempel per butir dengan globalAlpha.
- *  Loop rAF hanya berjalan saat canvas terlihat (banyak section gelap memakai debu ini). */
+ *  Loop rAF hanya berjalan saat canvas terlihat (banyak section gelap memakai debu ini).
+ *  Mode ringan (lib/perf): sepertiga butir. */
 function makeSprite(rgb) {
   const s = document.createElement('canvas');
   s.width = s.height = 32;
@@ -36,7 +38,7 @@ export default function GoldDust({ count = 55, token = 'metal-pale', className =
       tw: Math.random() * 6.28, ts: Math.random() * 0.03 + 0.008,
     });
     resize();
-    const parts = Array.from({ length: reduce ? Math.round(count / 3) : count }, () => make(true));
+    const parts = Array.from({ length: reduce || isLite() ? Math.round(count / 3) : count }, () => make(true));
     const tick = () => {
       ctx.clearRect(0, 0, w, h);
       for (const p of parts) {
