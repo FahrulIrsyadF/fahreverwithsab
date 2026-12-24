@@ -110,6 +110,8 @@ export default function RSVPSection({ guestName }) {
         .replace('.', ':') + ' WIB';
 
     const newWish = {
+      // nama resmi dari link undangan: patokan Rekap di Sheets (nama di formulir boleh diganti tamu)
+      invite: guestName,
       name: name.trim(),
       attendance: attendance,
       guestCount: attendance === 'Hadir' ? (parseInt(guestCount, 10) || 1) : 0,
