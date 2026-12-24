@@ -11,21 +11,6 @@ import './rsvp/rsvp.css';
 const PAGE = 4;
 const STORAGE_KEY = 'wedding_wishes_fahrul_sabrina';
 
-const DEFAULT_WISHES = [
-  {
-    name: "Ahmad Fauzi",
-    attendance: "Hadir",
-    message: "Barakallahu lakum wa baraka alaikum wa jama'a bainakuma fii khoir. Selamat menempuh hidup baru Sabrina & Fahrul!",
-    time: "1 hari yang lalu"
-  },
-  {
-    name: "Siti Aminah",
-    attendance: "Hadir",
-    message: "Selamat atas pernikahannya. Semoga senantiasa menjadi keluarga yang sakinah, mawaddah, warahmah.",
-    time: "2 hari yang lalu"
-  }
-];
-
 // Helper untuk format waktu ke jam & menit
 const formatWishTime = (timeStr) => {
   if (!timeStr) return '';
@@ -82,28 +67,20 @@ export default function RSVPSection({ guestName }) {
   const fetchWishes = async () => {
     try {
       const data = await loadWishes();
-      if (data.length > 0) {
-        setWishes(data);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      }
+      // daftar kosong juga dipakai: cache lama di HP tamu harus ikut terhapus
+      setWishes(data);
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
     } catch (err) {
       console.warn('Gagal memuat ucapan dari Google Sheets, menggunakan cache lokal:', err);
     }
   };
 
   useEffect(() => {
-    // 1. Muat dari localStorage jika ada untuk render awal, fallback ke DEFAULT_WISHES
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) {
-      try {
-        const parsed = JSON.parse(saved);
-        setWishes(Array.isArray(parsed) && parsed.length > 0 ? parsed : DEFAULT_WISHES);
-      } catch {
-        setWishes(DEFAULT_WISHES);
-      }
-    } else {
-      setWishes(DEFAULT_WISHES);
-    }
+    // 1. Tampilkan cache kunjungan sebelumnya (bila ada) sambil menunggu data terbaru
+    try {
+      const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
+      if (Array.isArray(saved)) setWishes(saved);
+    } catch { /* cache rusak / mode privat */ }
 
     // 2. Tarik data riil dari Google Sheets
     fetchWishes();
