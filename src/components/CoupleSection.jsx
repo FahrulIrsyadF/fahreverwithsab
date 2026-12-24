@@ -50,7 +50,7 @@ export default function CoupleSection() {
 
   useGSAP(() => {
     const lite = isLite();
-    gsap.from('.cp-head > *', {
+    gsap.from('.cp-head > :not(.cp-head-anchor)', {
       y: 24, opacity: 0, stagger: 0.1, duration: 0.9, ease: 'power3.out',
       scrollTrigger: { trigger: '.cp-head', start: 'top 80%' },
     });
@@ -108,7 +108,11 @@ export default function CoupleSection() {
       {/* awal benang merah: ranting di sambungan kiri */}
       <SectionSeam into="light" side="left" seed={12} anchor="0.7,0.55" />
 
-      <header className="cp-head" data-anchor="0.92,0.6">
+      {/* benang menyeberang DI ATAS judul lalu turun di tepi kanan, tidak menyilang teks salam */}
+      <header className="cp-head">
+        <span className="cp-head-anchor" data-anchor="0.78,-0.2" aria-hidden="true" />
+        <span className="cp-head-anchor" data-anchor="1,0.2" aria-hidden="true" />
+        <span className="cp-head-anchor" data-anchor="1,0.8" aria-hidden="true" />
         <p className="eyebrow">Dua Jiwa Bertaut</p>
         <h2>Assalamu’alaikum Wr. Wb.</h2>
         <p>Dengan memohon rahmat dan ridho Allah SWT, kami bermaksud menyelenggarakan pernikahan putra-putri kami:</p>

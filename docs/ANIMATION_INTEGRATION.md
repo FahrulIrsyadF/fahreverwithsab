@@ -100,6 +100,8 @@ Komponen/aset bersama (semua dibuat dari kode, tanpa file gambar):
    ornamen lain tetap emas agar maknanya tidak luntur.
 2. **Rute benang = rute AWAL** (lewat sisi kanan salam → kanan foto pria → simpul di "&" → kiri foto
    wanita → ranting kanan). Rute alternatif "menyelinap di belakang foto" sudah dicoba dan **ditolak**.
+   *(2026-12-24, permintaan user: di salam pembuka, benang menyeberang DI ATAS judul lalu turun di tepi kanan
+   agar tidak menyilang teks "Assalamu’alaikum" — jangkar `.cp-head-anchor` di `CoupleSection`.)*
 3. Simpul melingkari "&" dipertahankan (makna "ikatan").
 4. Batas section: kontras boleh, tapi dihubungkan oleh benang + ranting di sambungan (kiri/kanan
    bergantian) + tepi organik (`torn` gelap→terang, `lace` terang→gelap). Maks 2–3 jenis tepi.

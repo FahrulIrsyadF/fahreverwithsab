@@ -55,4 +55,4 @@
 
 .person-ig { display: inline-flex; align-items: center; gap: 6px; }
 .person-ig svg { width: 13px; height: 13px; color: var(--accent); }
-.arch-anchor { position: absolute; inset: 0; pointer-events: none; }
+.arch-anchor, .cp-head-anchor { position: absolute; inset: 0; pointer-events: none; }
