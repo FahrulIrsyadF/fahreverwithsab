@@ -3,9 +3,9 @@ import { ScrollTrigger } from '../lib/gsap';
 import { Check, X, Send, Loader2 } from 'lucide-react';
 import SectionSeam from './ornaments/SectionSeam';
 import { RoseVine } from './ornaments/Roses';
+import { loadWishes, sendWish } from '../lib/rsvp';
 import './rsvp/rsvp.css';
 
-const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyn4MeYgGU1Z4cYzOnsVJKcvHX_HSLzjLiZvow12paTs0ebaPTlR_GFhWqVECn0pa6n/exec';
 // Ucapan ditampilkan bertahap (tanpa area scroll di dalam halaman: di HP area seperti itu
 // "menelan" geseran jari sehingga halaman terasa macet).
 const PAGE = 4;
@@ -56,7 +56,10 @@ export default function RSVPSection({ guestName }) {
   const [message, setMessage] = useState('');
   const [wishes, setWishes] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [showToast, setShowToast] = useState(false);
+  // hasil kiriman terakhir: null | 'wish' (dengan ucapan) | 'rsvp' (kehadiran saja) | 'error'
+  const [result, setResult] = useState(null);
+  // tamu boleh hanya konfirmasi hadir; yang tanpa ucapan tidak ditampilkan di buku tamu
+  const listed = wishes.filter((w) => String(w.message ?? '').trim());
   const [shown, setShown] = useState(PAGE);
 
   // Tinggi section berubah saat ucapan ditambah → trigger section di bawahnya dihitung ulang
@@ -78,9 +81,8 @@ export default function RSVPSection({ guestName }) {
   // Fetch data terbaru dari Google Sheets
   const fetchWishes = async () => {
     try {
-      const res = await fetch(SCRIPT_URL);
-      const data = await res.json();
-      if (Array.isArray(data) && data.length > 0) {
+      const data = await loadWishes();
+      if (data.length > 0) {
         setWishes(data);
         localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       }
@@ -113,9 +115,10 @@ export default function RSVPSection({ guestName }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!name.trim() || !message.trim() || isSubmitting) return;
+    if (!name.trim() || isSubmitting) return;
 
     setIsSubmitting(true);
+    setResult(null);
 
     const now = new Date();
     const formattedNow =
@@ -137,29 +140,22 @@ export default function RSVPSection({ guestName }) {
       time: formattedNow
     };
 
-    // Optimistic UI update: langsung muncul seketika di layar tanpa menunggu respons jaringan
-    const updated = [newWish, ...wishes];
-    setWishes(updated);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    setMessage('');
-    setShowToast(true);
-
-    try {
-      await fetch(SCRIPT_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'text/plain;charset=utf-8',
-        },
-        body: JSON.stringify(newWish)
-      });
-    } catch (err) {
-      console.error('Gagal mengirim ke Google Sheets:', err);
-    } finally {
-      setIsSubmitting(false);
-      setTimeout(() => {
-        setShowToast(false);
-      }, 4000);
+    // Ucapan baru ditampilkan & isian dikosongkan HANYA setelah data pasti tersimpan. Kalau gagal,
+    // isian dibiarkan agar tamu tinggal menekan kirim lagi.
+    const saved = await sendWish(newWish, wishes);
+    setIsSubmitting(false);
+    if (!saved) {
+      setResult('error');
+      return;
     }
+    setWishes((prev) => {
+      const updated = [newWish, ...prev];
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(updated)); } catch { /* mode privat */ }
+      return updated;
+    });
+    setMessage('');
+    setResult(newWish.message ? 'wish' : 'rsvp');
+    setTimeout(() => setResult((r) => (r === 'error' ? r : null)), 6000);
   };
 
   return (
@@ -226,10 +222,9 @@ export default function RSVPSection({ guestName }) {
         )}
 
         <label className="rsvp-field">
-          <span className="rsvp-label">Doa &amp; ucapan</span>
+          <span className="rsvp-label">Doa &amp; ucapan <i>(opsional)</i></span>
           <textarea
             rows={3}
-            required
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             placeholder="Tuliskan doa restu untuk kami"
@@ -240,12 +235,20 @@ export default function RSVPSection({ guestName }) {
           {isSubmitting
             ? <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
             : <Send className="w-4 h-4" aria-hidden="true" />}
-          {isSubmitting ? 'Mengirimkan…' : 'Kirim Doa & Konfirmasi'}
+          {isSubmitting ? 'Mengirimkan…' : result === 'error' ? 'Coba Kirim Lagi' : 'Kirim Konfirmasi'}
         </button>
 
-        {showToast && (
+        {result === 'error' && (
+          <p className="rsvp-toast is-error animate-fadeIn" role="alert">
+            Maaf, konfirmasi Anda belum terkirim. Isian Anda masih tersimpan di sini. Mohon periksa koneksi
+            internet, lalu kirim lagi.
+          </p>
+        )}
+        {result && result !== 'error' && (
           <p className="rsvp-toast animate-fadeIn" role="status">
-            Terima kasih atas konfirmasi kehadiran dan doa restu Anda.
+            {result === 'wish'
+              ? 'Terima kasih atas konfirmasi kehadiran dan doa restu Anda.'
+              : 'Terima kasih, konfirmasi Anda sudah kami terima.'}
           </p>
         )}
       </form>
@@ -256,10 +259,10 @@ export default function RSVPSection({ guestName }) {
           <i /><span>Doa &amp; Ucapan Tamu</span><i />
         </div>
         <ol className="rsvp-list">
-          {wishes.length === 0 ? (
+          {listed.length === 0 ? (
             <li className="rsvp-empty">Belum ada ucapan. Jadilah yang pertama memberikan doa restu.</li>
           ) : (
-            wishes.slice(0, shown).map((w, index) => (
+            listed.slice(0, shown).map((w, index) => (
               <li key={index}>
                 <div className="rsvp-who">
                   <b>{w.name}</b>
@@ -273,9 +276,9 @@ export default function RSVPSection({ guestName }) {
             ))
           )}
         </ol>
-        {wishes.length > shown && (
+        {listed.length > shown && (
           <button type="button" className="btn-ghost rsvp-more" onClick={() => setShown((n) => n + 6)}>
-            Lihat ucapan lainnya ({wishes.length - shown})
+            Lihat ucapan lainnya ({listed.length - shown})
           </button>
         )}
       </div>
