@@ -1,6 +1,6 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
 import { gsap, useGSAP, ScrollTrigger, drawable, DRAW_HIDDEN, DRAW_SHOWN } from './lib/gsap';
-import { validateGuest } from './data/guests';
+import { guestFromUrl } from './data/guests';
 import { WEDDING } from './data/wedding';
 import GateScreen from './components/GateScreen';
 import CoverScreen from './components/CoverScreen';
@@ -51,10 +51,7 @@ export default function App() {
   useEffect(() => { if (isOpened) setMounted(SECTION_COUNT); }, [isOpened]);
 
   // Ambil dan validasi param ?to=
-  const validatedGuest = useMemo(() => {
-    const params = new URLSearchParams(window.location.search);
-    return validateGuest(params.get('to'));
-  }, []);
+  const validatedGuest = useMemo(() => guestFromUrl(window.location.search), []);
 
   // Selalu mulai dari atas (cover menutupi layar; posisi scroll lama membuat trigger salah hitung)
   useEffect(() => {
