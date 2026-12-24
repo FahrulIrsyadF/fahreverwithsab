@@ -334,6 +334,7 @@ Tiap fase: kerjakan → `npm run build` → screenshot Playwright → **cek di i
 | Menganimasikan `height` (kertas gulungan ayat) | Layout ulang + gambar ulang kertas ber-grain tiap frame | Kertas tetap setinggi isi; jendela `overflow:hidden` digeser turun + isi digeser balik (transform saja) |
 | Satu `<svg>` benang setinggi halaman yang `dashoffset`-nya diubah tiap frame | Seluruh lapisan raksasa digambar ulang tiap frame | Pecah jadi potongan `<svg>` kecil (≤420px); hanya potongan di ujung yang diperbarui (`ThreadLayer`, 2026-12) |
 | `getPointAtLength` + `gsap.set` tiap frame (titik ujung benang) | ±0,5 dtk kerja skrip per lintasan scroll; `gsap.set` membuat tween baru tiap panggilan | Tabel titik dihitung saat senggang + `gsap.quickSetter` |
+| `filter` pada `<svg>` yang isinya keluar kotak (`overflow: visible`) | Safari iPhone memotong isi di luar kotak → bingkai oval mempelai terpotong persegi (2026-12; tidak muncul di Chrome/WebKit desktop) | Perluas `viewBox` + kotak `<svg>` sampai memuat semua isi (`PAD` di `OvalFrame`); uji dengan memaksa `overflow: hidden` |
 | Membiarkan GSAP menyiapkan tween saat pertama diputar | **Scroll pertama ke bawah patah-patah, berikutnya lancar** (Redmi Note 10 Pro): getComputedStyle tiap elemen di tengah scroll | `lib/prewarm.js`: semua animasi ScrollTrigger diputar ke ujung & balik saat senggang (di balik amplop), ulang setelah refresh |
 
 **Mode Penuh/Ringan (`src/lib/perf.js`, 2026-12):** ringan bila prefers-reduced-motion, RAM ≤ 3 GB / ≤ 4 core

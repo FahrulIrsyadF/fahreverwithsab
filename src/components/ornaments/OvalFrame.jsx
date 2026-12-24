@@ -1,7 +1,14 @@
 import { RoseHead, RoseBud, Leaflet } from './Roses';
 
-// Ukuran acuan = .arch-wrap (aspect-ratio 0.72). Foto = elips penuh; ornamen digambar DI LUAR (overflow visible).
+// Ukuran acuan = .arch-wrap (aspect-ratio 0.72). Foto = elips penuh; ornamen digambar DI LUAR foto.
 const W = 288, H = 400, A = W / 2, B = H / 2;
+// Kotak <svg> diperluas sampai memuat semua ornamen + bayangannya. JANGAN mengandalkan overflow: visible:
+// Safari iPhone memotong isi di luar kotak saat elemennya ber-`filter` (bingkai jadi terpotong persegi).
+const PAD = { x: 56, top: 72, bottom: 112 };
+const BOX = {
+  left: `${(-PAD.x / W) * 100}%`, top: `${(-PAD.top / H) * 100}%`,
+  width: `${((W + PAD.x * 2) / W) * 100}%`, height: `${((H + PAD.top + PAD.bottom) / H) * 100}%`,
+};
 const f = (n) => Math.round(n * 10) / 10;
 
 /** Titik di kurva sejajar elips (digeser sejauh d mengikuti normal), t = sudut parameter. */
@@ -107,7 +114,8 @@ export default function OvalFrame({ seed = 1, side = 'left', className = '' }) {
   const id = `oval-gold-${seed}`;
   const bx = side === 'left' ? 46 : W - 46;
   return (
-    <svg className={`arch-orn oval-orn ${className}`} viewBox={`0 0 ${W} ${H}`} overflow="visible" aria-hidden="true"
+    <svg className={`arch-orn oval-orn ${className}`} style={BOX}
+      viewBox={`${-PAD.x} ${-PAD.top} ${W + PAD.x * 2} ${H + PAD.top + PAD.bottom}`} aria-hidden="true"
       fill="none" stroke="currentColor" strokeLinecap="round" strokeLinejoin="round">
       <defs>
         <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
