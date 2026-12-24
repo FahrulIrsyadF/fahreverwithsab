@@ -8,12 +8,10 @@ import GoldDust from './ornaments/GoldDust';
 import { WEDDING } from '../data/wedding';
 import './cover/envelope.css';
 
-const HOLD_SECONDS = 0.9;
-const RING_C = 2 * Math.PI * 52;
 const POCKET_BOTTOM = 'M0 220 Q140 130 160 116 Q170 109 180 116 Q200 130 340 220 L340 218 Q340 224 334 224 L6 224 Q0 224 0 218 Z';
 
 /** Tekstur serat kertas: noise acak digambar SEKALI ke canvas → PNG
- *  (feTurbulence terlalu berat di iPhone saat amplop memantul / segel ditahan). */
+ *  (feTurbulence terlalu berat di iPhone saat amplop memantul). */
 let grainUrl = null;
 function paperGrain() {
   if (grainUrl) return grainUrl;
@@ -74,22 +72,18 @@ function EnvelopeDefs() {
 }
 
 /**
- * Cover undangan: amplop 3D dengan segel lilin tekan-tahan (dari lab, demo 01).
+ * Cover undangan: amplop 3D dengan segel lilin yang dibuka sekali tekan (dari lab, demo 01).
  *  - onOpen()       : dipanggil saat "menyelam" ke surat → halaman undangan mulai tampil di bawah cover
  *  - onDone()       : animasi cover selesai → cover boleh dilepas dari DOM
- *  - onStartAudio() : dipanggil dari gesture user. Di iOS, `pointerdown` TIDAK dihitung aktivasi, jadi
- *                     musik juga dicoba lagi di `pointerup` (segel sudah terbuka saat jari masih menekan).
+ *  - onStartAudio() : dipanggil dari `click` segel. Di iOS `pointerdown` TIDAK dihitung aktivasi untuk
+ *                     memutar audio / izin giroskop, `click` dihitung.
  */
 export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio }) {
   const root = useRef(null);
   const tiltRef = useRef(null);
   const phase = useRef('closed');
-  const progress = useRef({ v: 0 });
-  const holdTween = useRef(null);
-  const tremble = useRef(null);
   const floatTl = useRef(null);
-  const pressedAt = useRef(0);
-  const [hint, setHint] = useState('Tekan & tahan segel untuk membuka');
+  const [hint, setHint] = useState('Tekan segel untuk membuka');
 
   useTilt(tiltRef, { max: 7 });
   const tilt = (on) => {
@@ -99,7 +93,6 @@ export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio })
   };
 
   const { contextSafe } = useGSAP(() => {
-    gsap.set('.seal-ring-fill', { strokeDasharray: RING_C, strokeDashoffset: RING_C, opacity: 0 });
     gsap.set('.env-flap', { transformPerspective: 1100, transformOrigin: '50% 0%' });
 
     // Amplop "dijatuhkan" ke meja: pantulan + squash & stretch.
@@ -119,14 +112,6 @@ export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio })
     gsap.to('.seal-pulse', { scale: 1.55, opacity: 0, duration: 1.9, repeat: -1, ease: 'power1.out', delay: 1.6 });
   }, { scope: root });
 
-  // sembunyikan saat 0 agar ujung bulat (linecap) tidak tampil sebagai titik
-  const setRing = () => {
-    const v = progress.current.v, on = v > 0.005;
-    gsap.set('.seal-ring-fill', { strokeDashoffset: RING_C * (1 - v) });
-    gsap.set('.seal-ring-fill:not(.seal-ring-glow)', { opacity: on ? 1 : 0 });
-    gsap.set('.seal-ring-glow', { opacity: on ? 0.22 : 0 });
-  };
-
   const burst = () => {
     root.current.querySelectorAll('.spark').forEach((s) => {
       gsap.fromTo(s, { x: 0, y: 0, opacity: 1, scale: gsap.utils.random(0.6, 1.4) }, {
@@ -139,10 +124,11 @@ export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio })
   const open = contextSafe(() => {
     if (phase.current !== 'closed') return;
     phase.current = 'opening';
-    tremble.current?.kill();
+    requestGyro();
+    tilt(false);
     floatTl.current?.pause();
     vibrate([14, 50, 24]);
-    onStartAudio?.(); // berhasil di desktop / keyboard; di iOS dicoba lagi saat jari dilepas
+    onStartAudio?.();
     setHint('');
 
     const seal = root.current.querySelector('.seal-wrap').getBoundingClientRect();
@@ -150,7 +136,7 @@ export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio })
     const fast = reduceMotion() ? 0.25 : 1;
 
     gsap.timeline({ defaults: { overwrite: 'auto' }, onComplete: () => onDone?.() })
-      .to('.env-hint, .seal-ring, .seal-pulse', { opacity: 0, duration: 0.2 })
+      .to('.env-hint, .seal-pulse', { opacity: 0, duration: 0.2 })
       .to('.seal-crack', { opacity: 1, duration: 0.06 }, '<')
       .to('.seal-btn', { scale: 1.1, duration: 0.12, ease: 'power2.out' }, '<')
       .add(burst, '<')
@@ -181,43 +167,14 @@ export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio })
       .to(root.current, { autoAlpha: 0, duration: 0.9 * fast, ease: 'power2.inOut' }, 'dive+=0.3');
   });
 
-  const startHold = contextSafe((e) => {
+  // segel sedikit tertekan di bawah jari; membukanya sendiri lewat `click` (termasuk keyboard & pembaca layar)
+  const press = contextSafe((down) => {
     if (phase.current !== 'closed') return;
-    e.currentTarget.setPointerCapture?.(e.pointerId);
-    requestGyro();
-    tilt(false);
-    pressedAt.current = performance.now();
-    holdTween.current?.kill();
-    holdTween.current = gsap.to(progress.current, {
-      v: 1, duration: HOLD_SECONDS * (1 - progress.current.v), ease: 'none',
-      onUpdate: setRing, onComplete: open,
-    });
-    gsap.to('.seal-btn', { scale: 0.9, duration: 0.25, ease: 'power2.out' });
-    tremble.current = gsap.to('.env-wrap', { x: 1.4, duration: 0.05, repeat: -1, yoyo: true, ease: 'none' });
-    vibrate(8);
+    if (down) vibrate(8);
+    gsap.to('.seal-btn', down
+      ? { scale: 0.92, duration: 0.15, ease: 'power2.out', overwrite: 'auto' }
+      : { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.4)', overwrite: 'auto' });
   });
-
-  const endHold = contextSafe(() => {
-    if (phase.current !== 'closed') {
-      // segel sudah terbuka saat jari masih menekan → ini gesture yang diakui iOS untuk memutar audio
-      onStartAudio?.();
-      return;
-    }
-    tilt(true);
-    holdTween.current?.kill();
-    tremble.current?.kill();
-    gsap.to('.env-wrap', { x: 0, duration: 0.2 });
-    gsap.to(progress.current, { v: 0, duration: 0.35, onUpdate: setRing });
-    gsap.to('.seal-btn', { scale: 1, duration: 0.5, ease: 'elastic.out(1, 0.4)' });
-    if (performance.now() - pressedAt.current < 350) {
-      setHint('Tahan sedikit lebih lama…');
-      gsap.fromTo('.env-hint', { x: -6 }, { x: 0, duration: 0.5, ease: 'elastic.out(1, 0.3)' });
-    }
-  });
-
-  const onKey = (e) => {
-    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
-  };
 
   return (
     <div className="cover velvet" ref={root}>
@@ -283,23 +240,18 @@ export default function CoverScreen({ guestName, onOpen, onDone, onStartAudio })
                   </svg>
                 </div>
 
-                {/* segel lilin (tombol tekan-tahan) */}
+                {/* segel lilin (tombol, sekali tekan) */}
                 <div className="seal-wrap">
                   <span className="seal-pulse" />
-                  <svg className="seal-ring" viewBox="0 0 120 120" aria-hidden="true">
-                    <circle cx="60" cy="60" r="52" className="seal-ring-track" />
-                    {/* cahaya = lingkaran lebar transparan (bukan filter drop-shadow yang dicat ulang tiap frame) */}
-                    <circle cx="60" cy="60" r="52" className="seal-ring-fill seal-ring-glow" />
-                    <circle cx="60" cy="60" r="52" className="seal-ring-fill" />
-                  </svg>
                   <button
                     type="button"
                     className="seal-btn"
-                    aria-label="Tekan dan tahan untuk membuka undangan"
-                    onPointerDown={startHold}
-                    onPointerUp={endHold}
-                    onPointerCancel={endHold}
-                    onKeyDown={onKey}
+                    aria-label="Buka undangan"
+                    onClick={open}
+                    onPointerDown={() => press(true)}
+                    onPointerUp={() => press(false)}
+                    onPointerLeave={() => press(false)}
+                    onPointerCancel={() => press(false)}
                     onContextMenu={(e) => e.preventDefault()}
                   >
                     <WaxSeal half="left" className="seal-half seal-half-l" />

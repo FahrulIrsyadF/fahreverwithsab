@@ -47,7 +47,7 @@
 .env-wrap { will-change: transform; }
 /* lapisan GPU terpisah: bagian yang berubah tiap frame tidak memaksa bagian statis dicat ulang */
 /* JANGAN di .flap-face: di WebKit lapisan terpisah merusak backface-visibility (sisi dalam tutup ikut terlihat) */
-.env-pocket, .letter, .seal-btn, .seal-ring, .seal-half, .seal-pulse { will-change: transform; }
+.env-pocket, .letter, .seal-btn, .seal-half, .seal-pulse { will-change: transform; }
 .env {
   --w: min(84vw, 340px);
   position: relative;
@@ -108,18 +108,11 @@
   position: absolute; inset: 0;
   padding: 0; border: 0; background: none; cursor: pointer;
   border-radius: 50%;
-  touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  touch-action: manipulation; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
 }
 .seal-btn:focus-visible { outline: 2px solid var(--metal-pale); outline-offset: 6px; }
 .seal-half, .seal-crack { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .seal-crack { opacity: 0; }
-.seal-ring {
-  position: absolute; inset: -16%; width: 132%; height: 132%;
-  transform: rotate(-90deg); pointer-events: none; overflow: visible;
-}
-.seal-ring-track { fill: none; stroke: rgb(var(--metal-pale-rgb) / .18); stroke-width: 2; }
-.seal-ring-fill { fill: none; stroke: var(--metal-pale); stroke-width: 3; stroke-linecap: round; }
-.seal-ring-glow { stroke-width: 9; stroke-linecap: butt; opacity: .22; }
 .seal-pulse {
   position: absolute; inset: 6%;
   border-radius: 50%;
