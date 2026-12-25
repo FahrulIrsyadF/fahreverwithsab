@@ -88,6 +88,9 @@
 .seam-vine { position: absolute; left: 0; width: 100%; height: auto; top: -30px; z-index: 2; color: var(--metal); pointer-events: none; }
 .seam-vine.seam-on-dark { top: -28px; color: var(--metal-pale); opacity: .85; }
 
+/* mode ringan: ikon musik di header tidak berdenyut terus-menerus */
+.perf-lite header .animate-pulse { animation: none; }
+
 /* ---------- benang merah ---------- */
 /* "jahitan": celah antar-blok tempat benang menyeberang dari satu tepi ke tepi lain
    (benang menyusur tepi layar, tidak menyilang kartu/foto) */

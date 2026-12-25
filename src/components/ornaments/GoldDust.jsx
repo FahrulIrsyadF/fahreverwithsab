@@ -5,7 +5,7 @@ import { isLite } from '../../lib/perf';
 /** Debu emas melayang ke atas sambil berkelip (canvas, hemat DOM).
  *  Satu sprite bercahaya digambar sekali, lalu ditempel per butir dengan globalAlpha.
  *  Loop rAF hanya berjalan saat canvas terlihat (banyak section gelap memakai debu ini).
- *  Mode ringan (lib/perf): sepertiga butir. */
+ *  Mode ringan (lib/perf): sepertiga butir, dan butiran diam selama halaman digulir. */
 function makeSprite(rgb) {
   const s = document.createElement('canvas');
   s.width = s.height = 32;
@@ -17,6 +17,9 @@ function makeSprite(rgb) {
   g.fillRect(0, 0, 32, 32);
   return s;
 }
+
+let lastScroll = 0;
+addEventListener('scroll', () => { lastScroll = performance.now(); }, { passive: true });
 
 export default function GoldDust({ count = 55, token = 'metal-pale', className = '' }) {
   const ref = useRef(null);
@@ -40,6 +43,10 @@ export default function GoldDust({ count = 55, token = 'metal-pale', className =
     resize();
     const parts = Array.from({ length: reduce || isLite() ? Math.round(count / 3) : count }, () => make(true));
     const tick = () => {
+      if (isLite() && performance.now() - lastScroll < 150) {
+        raf = visible ? requestAnimationFrame(tick) : 0;
+        return;
+      }
       ctx.clearRect(0, 0, w, h);
       for (const p of parts) {
         p.x += p.vx; p.y += p.vy; p.tw += p.ts;

@@ -1,5 +1,6 @@
 import { useRef, useEffect } from 'react';
 import { gsap, useGSAP } from '../lib/gsap';
+import { watchNear } from '../lib/near';
 import SectionSeam from './ornaments/SectionSeam';
 import GoldDust from './ornaments/GoldDust';
 import BrandMonogram from './BrandMonogram';
@@ -24,6 +25,9 @@ export default function MusicPlayer({ isPlaying, onToggle }) {
       .from('.mp-caption > *', { y: 12, opacity: 0, stagger: 0.1, duration: 0.6, ease: 'power2.out', clearProps: 'opacity' }, 0.9);
   }, { scope: root });
 
+  // piringan hanya berputar saat section ini di sekitar layar
+  useEffect(() => watchNear(root.current), []);
+
   // jarum turun ke alur piringan saat musik menyala, naik lagi saat dijeda
   useEffect(() => {
     if (!arm.current) return;
@@ -34,7 +38,7 @@ export default function MusicPlayer({ isPlaying, onToggle }) {
   const ring = `${WEDDING.names} · ${WEDDING.dateCompact} · `.toUpperCase();
 
   return (
-    <section className={`sec sec-dark mp-sec${isPlaying ? ' is-playing' : ''}`} id="musik" ref={root} aria-label="Pemutar musik">
+    <section className="sec sec-dark mp-sec" data-playing={isPlaying} id="musik" ref={root} aria-label="Pemutar musik">
       <SectionSeam into="dark" side="left" seed={41} />
       <GoldDust count={22} />
 

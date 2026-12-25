@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react';
-import { gsap, useGSAP, ScrollTrigger, drawable, DRAW_HIDDEN, DRAW_SHOWN } from './lib/gsap';
+import { gsap, useGSAP, ScrollTrigger } from './lib/gsap';
 import { guestFromUrl } from './data/guests';
 import { WEDDING } from './data/wedding';
 import GateScreen from './components/GateScreen';
@@ -143,12 +143,14 @@ export default function App() {
     if (!mainRef.current || !allMounted) return;
 
     // Ranting di sambungan: tumbuh mengikuti scroll + parallax (lab demo 02)
+    // Tumbuh dari pangkal ke bunga dengan membuka SATU clip-path. Dulu ±95 garis per ranting digambar
+    // lewat stroke-dashoffset → ribuan pembaruan SVG selama scroll (beban terbesar di HP lambat).
     gsap.utils.toArray('.seam-sprig').forEach((s) => {
-      gsap.fromTo(drawable(s.querySelectorAll('.sprig-path')), DRAW_HIDDEN, {
-        ...DRAW_SHOWN, stagger: { amount: 0.4 }, ease: 'none',
-        scrollTrigger: { trigger: s, start: 'top 95%', end: 'top 40%', scrub: 1 },
+      if (isLite()) return; // mode ringan: cukup memudar masuk (roses.css), tanpa tumbuh & parallax
+      gsap.fromTo(s.querySelector('.sprig'), { clipPath: 'inset(100% -30% -10% -30%)' }, {
+        clipPath: 'inset(-10% -30% -10% -30%)', ease: 'none',
+        scrollTrigger: { trigger: s, start: 'top 95%', end: 'top 58%', scrub: 1 },
       });
-      if (isLite()) return; // mode ringan: tanpa parallax
       gsap.fromTo(s, { yPercent: 18 }, {
         yPercent: -18, ease: 'none',
         scrollTrigger: { trigger: s, start: 'top bottom', end: 'bottom top', scrub: true },

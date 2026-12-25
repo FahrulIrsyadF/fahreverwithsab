@@ -5,10 +5,10 @@
  *  1. pilihan manual lewat URL (`?perf=lite|full|auto`) → disimpan di localStorage (untuk menguji);
  *  2. pengguna minta animasi dikurangi (prefers-reduced-motion) → lite;
  *  3. hasil ukur kunjungan sebelumnya (watchdog di bawah pernah melihat scroll patah-patah) → lite;
- *  4. spesifikasi: RAM ≤ 3 GB, atau ≤ 4 core di browser yang juga memberi tahu RAM (Chrome/Android).
+ *  4. spesifikasi: RAM ≤ 4 GB, atau ≤ 4 core di browser yang juga memberi tahu RAM (Chrome/Android).
  *     Safari iPhone tidak memberi RAM dan jumlah core-nya tidak bisa dipercaya → diandalkan ke watchdog.
  *
- * Watchdog: saat pengguna menggulir, frame time diukur. Kalau ≥ 40% frame selama ±2 detik gulir
+ * Watchdog: saat pengguna menggulir, frame time diukur. Kalau ≥ 25% frame selama ±2 detik gulir
  * lebih lambat dari 30 fps, perangkat dicatat "lambat": kelas `perf-lite` langsung dipasang di <html>
  * (efek CSS dimatikan seketika) dan kunjungan berikutnya memakai mode lite penuh.
  */
@@ -22,7 +22,7 @@ function fromHardware() {
   const mem = navigator.deviceMemory;
   const cores = navigator.hardwareConcurrency || 8;
   if (mem == null) return false;
-  return mem <= 3 || cores <= 4;
+  return mem <= 4 || cores <= 4;
 }
 
 /** { tier, reason } untuk ditampilkan di badge */
@@ -67,7 +67,7 @@ function watchdog() {
     if (frames.length >= 120) {
       const slow = frames.filter((d) => d > 34).length / frames.length;
       frames = [];
-      if (slow >= 0.4 && !done && state.tier === 'full' && read(KEY_CHOICE) !== 'full') {
+      if (slow >= 0.25 && !done && state.tier === 'full' && read(KEY_CHOICE) !== 'full') {
         done = true;
         write(KEY_SLOW, '1');
         apply({ tier: 'lite', reason: 'terukur lambat' });

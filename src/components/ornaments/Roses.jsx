@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { watchNear } from '../../lib/near';
 import './roses.css';
 
 /**
@@ -8,8 +9,9 @@ import './roses.css';
  *  - RoseCorner : rangkaian pojok (mekar, setengah mekar, kuncup, daun, baby's breath).
  *                 Didesain untuk pojok KIRI ATAS; pojok lain → CSS rotate(90/180/270deg).
  *  - RoseVine   : sulur mendatar untuk batas section / pembatas teks.
- * Kelopak mekar sendiri saat terlihat (IntersectionObserver → .is-bloom). Pembungkus
- * ber-atribut [data-bloom-manual] menahan mekar sampai demo memanggil bloomIn(scope).
+ * Ornamen muncul sendiri saat terlihat (IntersectionObserver → .is-bloom). Pembungkus ber-atribut
+ * [data-bloom-manual] (Hero) menahannya sampai bloomIn(scope), dan hanya di sana kelopak mekar satu
+ * per satu; di section lain ornamen memudar masuk utuh (lihat roses.css).
  */
 
 function rng(seed) {
@@ -46,6 +48,8 @@ function useBloom() {
     io.observe(el);
     return () => io.disconnect();
   }, []);
+  // goyang hanya berjalan di sekitar layar
+  useEffect(() => watchNear(ref.current?.closest('.rose-sway')), []);
   return ref;
 }
 

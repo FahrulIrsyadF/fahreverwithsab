@@ -21,8 +21,9 @@ export default function NavbarTop({ isPlaying, onToggleMusic }) {
           title={isPlaying ? 'Hentikan Musik' : 'Putar Musik'}
           className="flex items-center justify-center p-2 rounded-full cursor-pointer bg-paper border border-metal/40 hover:border-accent/50 transition-colors active:scale-90"
         >
+          {/* denyut di <span>, bukan di <svg>: animasi pada <svg> dicat ulang CPU tiap frame */}
           {isPlaying ? (
-            <Volume2 className="w-4 h-4 text-base-800 animate-pulse" />
+            <span className="block animate-pulse"><Volume2 className="w-4 h-4 text-base-800" /></span>
           ) : (
             <VolumeX className="w-4 h-4 text-muted" />
           )}

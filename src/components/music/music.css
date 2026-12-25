@@ -38,7 +38,7 @@
   animation: mp-spin 6s linear infinite;
   animation-play-state: paused;
 }
-.mp-sec.is-playing .mp-vinyl { animation-play-state: running; }
+.mp-sec.is-near[data-playing='true'] .mp-vinyl { animation-play-state: running; }
 @keyframes mp-spin { to { transform: rotate(360deg); } }
 
 .mp-label { position: absolute; left: 30%; top: 30%; width: 40%; height: 40%; overflow: visible; }
@@ -68,7 +68,7 @@
 .mp-btn:focus-visible { outline: 2px solid var(--metal-pale); outline-offset: 3px; }
 .mp-btn svg { width: 46%; height: 46%; fill: currentColor; }
 /* ajakan berdenyut saat belum diputar */
-.mp-sec:not(.is-playing) .mp-btn::after {
+.mp-sec.is-near[data-playing='false'] .mp-btn::after {
   content: ''; position: absolute; inset: -4px; border-radius: 50%;
   border: 1.5px solid rgb(var(--metal-pale-rgb) / .8);
   animation: mp-pulse 1.8s ease-out infinite; pointer-events: none;
@@ -123,5 +123,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mp-vinyl { animation-duration: 14s; }
-  .mp-sec:not(.is-playing) .mp-btn::after { animation: none; }
+  .mp-sec.is-near[data-playing='false'] .mp-btn::after { animation: none; }
 }

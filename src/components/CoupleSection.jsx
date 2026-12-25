@@ -61,8 +61,8 @@ export default function CoupleSection() {
       const orn = el.querySelector('.arch-orn');
       if (lite) {
         // Mode ringan: foto & renda TETAP sama, hanya cara munculnya yang disederhanakan.
-        // Penuh: clip-path oval + parallax foto (gambar ulang tiap frame selama scroll) dan ±100 tween
-        // kecil (garis, 92 mutiara, mahkota, buket). Ringan: dua tween sekali jalan, opacity + transform.
+        // Penuh: clip-path oval + parallax foto (gambar ulang tiap frame selama scroll) dan beberapa tween
+        // bingkai (garis, mutiara, mahkota, buket). Ringan: dua tween sekali jalan, opacity + transform.
         gsap.timeline({ scrollTrigger: { trigger: el, start: 'top 80%' } })
           .from(arch, { opacity: 0, scale: 0.9, duration: 0.9, ease: 'power3.out' })
           .from(orn, { opacity: 0, scale: 1.06, transformOrigin: '50% 50%', duration: 0.9, ease: 'power2.out' }, 0.15);
@@ -79,10 +79,8 @@ export default function CoupleSection() {
         // bingkai hias: garis emas tergambar, mutiara & renda menyusul, mawar puncak mekar
         gsap.timeline({ scrollTrigger: { trigger: el, start: 'top 70%' } })
           .fromTo(drawable(orn.querySelectorAll('.arch-orn-line')), DRAW_HIDDEN, { ...DRAW_SHOWN, duration: 1.6, stagger: 0.15, ease: 'power2.inOut' })
-          .from(orn.querySelectorAll('.arch-pearl'), {
-            scale: 0, transformOrigin: '50% 50%', duration: 0.4, ease: 'back.out(3)',
-            stagger: { amount: 0.9, from: 'center' },
-          }, 0.4)
+          // mutiara sebagai satu grup (dulu 92 tween, masing-masing mengecat ulang bingkai ber-bayangan)
+          .from(orn.querySelector('.arch-orn-pearls'), { opacity: 0, duration: 0.9, ease: 'power2.out' }, 0.5)
           .from(orn.querySelector('.arch-orn-lace'), { opacity: 0, duration: 1 }, 0.9)
           .from(orn.querySelectorAll('.arch-orn-crown'), { scale: 0, transformOrigin: '50% 100%', duration: 1, ease: 'back.out(2)', stagger: 0.2 }, 0.8)
           .from(orn.querySelector('.arch-orn-bouquet'), { scale: 0, rotation: left ? -30 : 30, transformOrigin: '50% 0%', duration: 1.1, ease: 'back.out(1.6)' }, 1.1);
