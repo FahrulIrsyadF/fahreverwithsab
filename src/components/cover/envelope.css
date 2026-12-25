@@ -129,4 +129,17 @@
 
 
 /* ornamen di dalam amplop yang sudah ikut miring tidak perlu goyang tambahan */
-.env-wrap .rose-sway { animation: none; will-change: auto; }
+.env-wrap .rose-sway.is-near { animation: none; will-change: auto; }
+
+/* ---------- HP posisi miring: nama tamu di kiri, amplop di kanan ---------- */
+@media (orientation: landscape) and (max-height: 500px) {
+  .cover { max-width: none; }
+  .env-scene {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    column-gap: 32px; row-gap: 26px;
+    width: 100%; max-width: 860px; padding: 40px 32px 48px;
+  }
+  .env-to { grid-row: 1 / span 2; }
+  .env-hint { grid-column: 2; }
+  .env { --w: min(42vw, 340px, calc((100vh - 160px) / .66)); }
+}
