@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { gsap, useGSAP, SplitText, ScrollTrigger, drawable, DRAW_HIDDEN, DRAW_SHOWN } from '../../lib/gsap';
+import { gsap, useGSAP, SplitText, ScrollTrigger } from '../../lib/gsap';
 import { useFontsReady } from '../../lib/useFontsReady';
 import { isLite } from '../../lib/perf';
 import Sprig from '../ornaments/Sprig';
 import { RoseCorner, RoseVine } from '../ornaments/Roses';
 import GoldDust from '../ornaments/GoldDust';
 import SectionSeam from '../ornaments/SectionSeam';
+import RibbonSeal from './RibbonSeal';
 import { VERSE } from '../../data/wedding';
 import './verse.css';
+
+// jarak gulungan atas → bawah saat kertas bertinggi 0: tinggi .roll (30) − 2 × margin .scroll-paper (12)
+const ROLL_GAP = 6;
 
 function Roll({ className = '', stripes = false }) {
   return (
@@ -63,7 +67,9 @@ export default function VerseScroll() {
 
     // Pin terpisah dari animasi: gulungan tetap berhenti di atas layar, tapi animasi (pita jatuh,
     // kertas terbuka) sudah mulai saat gulungan baru terlihat ±¼ layar dari bawah.
-    ScrollTrigger.create({
+    // Bila gulungan jauh lebih tinggi dari layar (HP posisi miring) tidak di-pin: isinya digulir biasa.
+    const fits = root.current.querySelector('.scroll-pin').offsetHeight <= window.innerHeight * 1.2;
+    if (fits) ScrollTrigger.create({
       trigger: '.scroll-pin', start: 'top top', end: '+=100%', pin: true,
       // dibuat paling akhir (menunggu font) tapi letaknya di atas: harus dihitung lebih dulu agar
       // jarak pin-nya ikut diperhitungkan oleh trigger di bawahnya (Kisah, dst.)
@@ -87,7 +93,10 @@ export default function VerseScroll() {
       .addLabel('unroll', 0.12)
       .fromTo('.scroll-sheet', { y: () => -H() }, { y: 0, duration: 1 }, 'unroll')
       .fromTo('.scroll-face', { y: () => H() }, { y: 0, duration: 1 }, 'unroll')
-      .fromTo('.roll-bottom', { y: () => -H(), scaleY: 1.35 }, { y: 0, scaleY: 0.9, duration: 1 }, 'unroll')
+      // tertutup: gulungan bawah tepat menutupi gulungan atas (ROLL_GAP = selisih letaknya di CSS), jadi
+      // terlihat satu gulungan dengan satu pasang kenop. Hanya kertasnya yang menebal/menipis, kenop tetap bulat.
+      .fromTo('.roll-bottom', { y: () => -H() - ROLL_GAP }, { y: 0, duration: 1 }, 'unroll')
+      .fromTo('.roll-bottom .roll-paper', { scaleY: 1.35 }, { scaleY: 0.9, duration: 1 }, 'unroll')
       // garis kertas di gulungan bawah berputar (pola berulang tiap 8px → cukup geser 0..8px)
       .fromTo('.roll-stripes', { y: 0 }, {
         y: 900, duration: 1, modifiers: { y: gsap.utils.unitize(gsap.utils.wrap(0, 8)) },
@@ -101,8 +110,8 @@ export default function VerseScroll() {
       tl.fromTo(el, from, { ...to, duration: 0.12, ease: 'power1.out' }, at);
     });
 
-    // 4) ornamen digambar, lalu jeda kecil sebelum lepas pin
-    tl.fromTo(drawable(content.querySelectorAll('.sprig-path')), DRAW_HIDDEN, { ...DRAW_SHOWN, duration: 0.2, stagger: { amount: 0.25 } }, 1.0)
+    // 4) mawar pojok memudar masuk (satu properti per ornamen), lalu jeda kecil sebelum lepas pin
+    tl.fromTo(content.querySelectorAll('.scroll-corner'), { opacity: 0 }, { opacity: 0.75, duration: 0.25, stagger: 0.1 }, 0.9)
       .to({}, { duration: 0.15 });
 
     // urutkan ulang (refreshPriority) lalu hitung ulang semua trigger dengan jarak pin yang baru
@@ -143,10 +152,7 @@ export default function VerseScroll() {
             </div>
           </div>
           <Roll className="roll-bottom" stripes />
-          <div className="ribbon" aria-hidden="true">
-            <span className="ribbon-band" />
-            <span className="ribbon-knot" />
-          </div>
+          <RibbonSeal />
         </div>
       </div>
     </section>
