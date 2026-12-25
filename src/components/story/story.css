@@ -11,7 +11,7 @@
 .story-lead { position: absolute; left: 16px; top: -44px; width: 0; height: 0; }
 
 .story-spine {
-  position: absolute; left: 16px; top: 16px; bottom: 64px; width: 2px; margin-left: -1px;
+  position: absolute; left: 16px; top: 16px; bottom: -26px; width: 2px; margin-left: -1px;
   border-radius: 2px; background: rgb(var(--metal-rgb) / .25); overflow: hidden;
 }
 .story-spine-fill {
@@ -100,3 +100,44 @@
 .story-close i { width: 48px; height: 1px; background: linear-gradient(90deg, transparent, rgb(var(--metal-rgb) / .6)); }
 .story-close i:last-child { transform: scaleX(-1); }
 @media (prefers-reduced-motion: reduce) { .story-ch.is-pulse .story-badge::after { animation: none; } }
+
+/* ---------- versi menyamping (.is-h, dipasang LoveStory bila kartunya muat di layar) ----------
+   Tamu tetap menggulir ke bawah: .story-stage menempel di layar (sticky), .story-timeline digeser ke kiri.
+   Tiap kartu berhenti tepat di tengah, kartu tetangga mengintip di tepi. Tanpa .is-h = timeline vertikal di atas. */
+.story-run { position: relative; }
+.story-sec.is-h {
+  --sw: min(100vw, 512px);          /* lebar halaman undangan */
+  --cw: calc(var(--sw) * .82);      /* lebar kartu */
+  --step: calc(var(--cw) + 14px);   /* jarak antar kartu */
+  padding-bottom: 56px;
+}
+.is-h .story-quote { margin-bottom: 0; }
+.is-h .story-run {
+  margin: 0 -20px;
+  height: calc(100vh + var(--step) * 2.7);
+  height: calc(100svh + var(--step) * 2.7);
+}
+.is-h .story-stage {
+  position: sticky; top: 0;
+  height: 100vh; height: 100svh;
+  padding-top: 56px;                /* tertutup navbar atas */
+  display: flex; align-items: center;
+}
+.is-h .story-timeline {
+  flex: none; display: flex; align-items: flex-start; gap: 14px;
+  width: max-content; max-width: none; margin: 0; padding: 0 calc((var(--sw) - var(--cw)) / 2);
+  will-change: transform;
+}
+.is-h .story-lead { left: calc(var(--sw) / 2); top: -56px; }
+.is-h .story-spine {
+  left: calc(var(--sw) / 2); top: 16px; bottom: auto; margin: -1px 0 0;
+  width: calc(var(--step) * 2); height: 2px;
+}
+.is-h .story-spine-fill {
+  background: linear-gradient(90deg, var(--metal-bright), var(--accent) 55%, var(--metal-pale));
+  transform-origin: 0 50%; transform: scaleX(0);
+}
+.is-h .story-ch { flex: none; width: var(--cw); padding: 56px 0 0; }
+.is-h .story-ch + .story-ch { margin-top: 0; }
+.is-h .story-badge { left: 50%; top: 0; }
+.is-h .story-close { margin-top: 0; }
