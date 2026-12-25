@@ -234,7 +234,8 @@ export default function ThreadLayer({ pageRef, active }) {
       const L = prog.l;
       let active = null;
       for (const c of chunks) {
-        if (L >= c.start + c.len) setState(c, 'full');
+        // toleransi: GSAP membulatkan nilai tween (6 desimal), jadi L akhir bisa sedikit di bawah ujung potongan
+        if (L >= c.start + c.len - 0.01) setState(c, 'full');
         else if (L <= c.start) setState(c, 'empty');
         else { setState(c, 'drawing'); draw(c, L - c.start); active = c; }
       }
@@ -246,7 +247,8 @@ export default function ThreadLayer({ pageRef, active }) {
         setX(P[i * 2] + (P[i * 2 + 2] - P[i * 2]) * k);
         setY(P[i * 2 + 1] + (P[i * 2 + 3] - P[i * 2 + 1]) * k);
       }
-      const show = active && L > 4 ? '1' : '0';
+      // disembunyikan saat tiba di jangkar terakhir agar tidak menutupi angka badge "01"
+      const show = active && L > 4 && L < total - 4 ? '1' : '0';
       if (tip.style.opacity !== show) tip.style.opacity = show;
       // sinyal ke love story: benang tiba di badge "01" / mundur lagi
       const isEnd = L >= total - 2;
