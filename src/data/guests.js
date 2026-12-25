@@ -20,7 +20,8 @@ const nameKey = (name) =>
     .normalize('NFKC')
     .toLowerCase()
     .replace(/&/g, ' dan ')
-    .replace(/(?<![\p{L}\p{N}])and(?![\p{L}\p{N}])/gu, 'dan')
+    // per kata, TANPA lookbehind `(?<!…)`: Safari iOS < 16.4 tidak mengenalnya → seluruh halaman kosong
+    .replace(/[\p{L}\p{N}]+/gu, (word) => (word === 'and' ? 'dan' : word))
     .replace(/[^\p{L}\p{N}]/gu, '');
 
 /** Nama resmi di GUEST_LIST yang cocok dengan `name`, atau null. */
